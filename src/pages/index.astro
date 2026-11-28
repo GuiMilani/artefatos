@@ -250,19 +250,36 @@ const pad = (n: number) => String(n).padStart(3, '0');
   const CYCLE_MS = 8000;
   const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cycle = 0;
+  let autoScrolling = false;
+  let autoTimer = 0;
+  let holding = 0; // fingers or buttons down: the cycle waits until they let go
   function restartCycle() {
     clearInterval(cycle);
+    if (holding > 0) return;
     cycle = window.setInterval(() => {
-      if (document.hidden || total < 2 || active < 0) return;
+      if (document.hidden || holding > 0 || total < 2 || active < 0) return;
       let next = Math.floor(Math.random() * (total - 1));
       if (next >= active) next++;
       const k = rawPosition() - active + next; // same copy of the list
+      autoScrolling = true;
+      clearTimeout(autoTimer);
+      autoTimer = window.setTimeout(() => (autoScrolling = false), 1200);
       window.scrollTo({ top: k * rowHeight(), behavior: smooth ? 'smooth' : 'auto' });
     }, CYCLE_MS);
   }
-  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-    window.addEventListener(type, restartCycle, { passive: true });
-  }
+  const hold = (e: Event) => {
+    holding = 'touches' in e ? (e as TouchEvent).touches.length : e.type === 'pointerdown' ? 1 : 0;
+    restartCycle();
+  };
+  window.addEventListener('touchstart', hold, { passive: true });
+  window.addEventListener('touchend', hold, { passive: true });
+  window.addEventListener('touchcancel', hold, { passive: true });
+  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') hold(e); }, { passive: true });
+  window.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') hold(e); }, { passive: true });
+  window.addEventListener('wheel', restartCycle, { passive: true });
+  window.addEventListener('keydown', restartCycle, { passive: true });
+  // Momentum scrolling after the finger lifts also counts as the visitor's doing.
+  window.addEventListener('scroll', () => { if (!autoScrolling) restartCycle(); }, { passive: true });
   restartCycle();
 
   window.addEventListener('scroll', onScroll, { passive: true });

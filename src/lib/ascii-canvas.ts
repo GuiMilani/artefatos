@@ -12,7 +12,7 @@ export type AsciiData = { lines: string[]; seed: number; accent: string; charset
 export type Breath = { level: FakeLevel; progress: number; t: number }; // progress: where the band is, 0 top to 1 bottom
 
 const FONT_RATIO = 1.6;
-const DURATION_MS = 1400;
+const DURATION_MS = 1800;
 const ACCENT_SHARE = 0.025;
 
 type Cell = { x: number; y: number; c: string; accent: boolean };
@@ -34,6 +34,8 @@ export class AsciiCanvas {
   private data: AsciiData | null = null;
   private size = 0;
   private revealing = false;
+  private order: Cell[] = []; // cells in reveal order
+  private done = 0; // how many of them are drawn
   private breathing = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -46,13 +48,17 @@ export class AsciiCanvas {
   /** Resizes the canvas to a square of `px` CSS pixels. */
   resize(px: number) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    // Phones fire resize when the address bar slides; nothing to do if the square is the same.
+    if (Math.floor(px) === this.size && this.canvas.width === Math.floor(this.size * dpr)) return;
     this.size = Math.floor(px);
     this.canvas.style.width = `${this.size}px`;
     this.canvas.style.height = `${this.size}px`;
     this.canvas.width = Math.floor(this.size * dpr);
     this.canvas.height = Math.floor(this.size * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (this.data) this.drawAll();
+    if (!this.data) return;
+    if (this.revealing) this.drawDone(); // keep the reveal going instead of jumping to the end
+    else this.drawAll();
   }
 
   reveal(data: AsciiData) {
@@ -68,14 +74,18 @@ export class AsciiCanvas {
       [cells[i], cells[j]] = [cells[j], cells[i]];
     }
 
-    let done = 0;
+    this.order = cells;
+    this.done = 0;
     this.revealing = true;
     const start = performance.now();
     const step = (now: number) => {
-      const target = Math.min(cells.length, Math.ceil(((now - start) / DURATION_MS) * cells.length));
+      // Ease in: the first characters show the most, so they come slower and the
+      // image builds up at an even pace until the very last one.
+      const t = Math.min(1, (now - start) / DURATION_MS);
+      const target = Math.min(cells.length, Math.ceil(t * t * cells.length));
       this.setFont();
-      for (; done < target; done++) this.drawCell(cells[done]);
-      if (done < cells.length) this.raf = requestAnimationFrame(step);
+      for (; this.done < target; this.done++) this.drawCell(cells[this.done]);
+      if (this.done < cells.length) this.raf = requestAnimationFrame(step);
       else this.revealing = false;
     };
     this.raf = requestAnimationFrame(step);
@@ -151,6 +161,12 @@ export class AsciiCanvas {
     const cell = this.size / d.lines.length;
     this.ctx.fillStyle = k.accent ? d.accent : this.ink;
     this.ctx.fillText(k.c, k.x * cell, (k.y + 1) * cell);
+  }
+
+  private drawDone() {
+    this.clear();
+    this.setFont();
+    for (let i = 0; i < this.done; i++) this.drawCell(this.order[i]);
   }
 
   private drawAll() {
