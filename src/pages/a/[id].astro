@@ -133,6 +133,7 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
               role="img"
               aria-label={b.caption ?? `3D object from ${data.title}`}
             ></canvas>
+            <span class="loading" aria-hidden="true" data-en={en('carregando...')}>carregando...</span>
             {b.caption && <figcaption data-en={en(b.caption)}>{b.caption}</figcaption>}
           </figure>
         );
@@ -286,6 +287,17 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
   .model { width: 100vw; margin-left: calc(50% - 50vw); }
   .model figcaption { padding: 0 var(--gutter); max-width: 720px; margin-inline: auto; }
   .model .ascii-model { cursor: grab; }
+  .model { position: relative; }
+  .model .loading {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: var(--grey);
+    pointer-events: none;
+  }
+  .ascii-model[data-ready] + .loading { display: none; }
   .model .ascii-model:active { cursor: grabbing; }
   .model model-viewer, .model .ascii-model {
     display: block;
