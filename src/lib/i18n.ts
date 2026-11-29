@@ -22,6 +22,7 @@ const EN: Record<string, string> = {
   'bem vindo': 'welcome',
   // interface
   'índice': 'index',
+  'carregando...': 'loading...',
 };
 
 /** English version of a Portuguese label, or the label itself. */
