@@ -162,7 +162,7 @@ export class AsciiModel {
 
   private listen() {
     const c = this.canvas;
-    c.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
+    c.style.touchAction = 'none'; // a finger on the model turns it, every way
     c.addEventListener('pointerdown', (e) => {
       this.dragging = true;
       this.lastX = e.clientX;
@@ -176,12 +176,8 @@ export class AsciiModel {
       this.lastY = e.clientY;
       this.yaw += (dx / this.cssW) * Math.PI * 1.6;
       this.velocity = (dx / this.cssW) * 60;
-      // a mouse turns it every way; on touch, vertical swipes scroll the page
-      // (and tilt it through the scroll below)
-      if (e.pointerType === 'mouse') {
-        this.tilt = clampTilt(this.tilt + (dy / this.cssH) * Math.PI * 1.6);
-        this.tiltVelocity = (dy / this.cssH) * 60;
-      }
+      this.tilt = clampTilt(this.tilt + (dy / this.cssH) * Math.PI * 1.6);
+      this.tiltVelocity = (dy / this.cssH) * 60;
       this.touched = performance.now();
       this.kick();
     });
@@ -193,9 +189,7 @@ export class AsciiModel {
       const dy = window.scrollY - this.lastScroll;
       this.lastScroll = window.scrollY;
       if (!this.visible) return;
-      this.velocity = Math.max(-2, Math.min(2, this.velocity + dy * 0.002));
-      this.tiltVelocity = Math.max(-3, Math.min(3, this.tiltVelocity + dy * 0.006));
-      this.touched = performance.now();
+      this.velocity = Math.max(-2, Math.min(2, this.velocity + dy * 0.004));
       this.kick();
     }, { passive: true });
 
