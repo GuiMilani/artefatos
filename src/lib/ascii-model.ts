@@ -33,6 +33,8 @@ const SPIN = 0.22; // radians per second on its own
 const SS = 3;
 const DETAIL = 2.8; // how hard local contrast is pushed
 
+const clampTilt = (t: number) => Math.max(-1.3, Math.min(1.3, t));
+
 export type AsciiModelOptions = {
   src: string;
   accent: string;
@@ -66,8 +68,12 @@ export class AsciiModel {
   private cssH = 0;
   private yaw: number;
   private velocity = 0; // from drag and scroll, fades out
+  private tilt = 0; // turn around the horizontal axis
+  private tiltVelocity = 0;
+  private touched = -1e9; // last time someone moved it
   private dragging = false;
   private lastX = 0;
+  private lastY = 0;
   private lastScroll = window.scrollY;
   private visible = false;
   private raf = 0;
@@ -156,18 +162,23 @@ export class AsciiModel {
 
   private listen() {
     const c = this.canvas;
-    c.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
+    c.style.touchAction = 'none'; // a finger on the model turns it, every way
     c.addEventListener('pointerdown', (e) => {
       this.dragging = true;
       this.lastX = e.clientX;
+      this.lastY = e.clientY;
       c.setPointerCapture(e.pointerId);
     });
     c.addEventListener('pointermove', (e) => {
       if (!this.dragging) return;
-      const dx = e.clientX - this.lastX;
+      const dx = e.clientX - this.lastX, dy = e.clientY - this.lastY;
       this.lastX = e.clientX;
+      this.lastY = e.clientY;
       this.yaw += (dx / this.cssW) * Math.PI * 1.6;
       this.velocity = (dx / this.cssW) * 60;
+      this.tilt = clampTilt(this.tilt + (dy / this.cssH) * Math.PI * 1.6);
+      this.tiltVelocity = (dy / this.cssH) * 60;
+      this.touched = performance.now();
       this.kick();
     });
     const up = () => (this.dragging = false);
@@ -202,13 +213,20 @@ export class AsciiModel {
     if (!this.dragging) {
       this.yaw += (this.reducedMotion ? 0 : SPIN * dt) + this.velocity * dt;
       this.velocity *= Math.exp(-dt * 2.5);
+      this.tilt = clampTilt(this.tilt + this.tiltVelocity * dt);
+      this.tiltVelocity *= Math.exp(-dt * 2.5);
+      // left alone, it rocks slowly forward and back on its own
+      if (!this.reducedMotion && now - this.touched > 2500) {
+        const rock = Math.sin(now / 1000 * 0.45) * 0.35;
+        this.tilt += (rock - this.tilt) * Math.min(1, dt * 0.6);
+      }
     }
     // text redraws at most ~30 times a second: smooth enough, half the work
     if (now - this.drawn >= 30) {
       this.drawn = now;
       this.draw();
     }
-    const moving = !this.reducedMotion || Math.abs(this.velocity) > 0.01 || this.dragging;
+    const moving = !this.reducedMotion || Math.abs(this.velocity) + Math.abs(this.tiltVelocity) > 0.01 || this.dragging;
     if (this.visible && moving) this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -216,7 +234,7 @@ export class AsciiModel {
     if (!this.loaded || !this.target) return;
     const { cols, rows, cells, reds } = this;
     const W = cols * SS, H = rows * SS;
-    this.pivot.rotation.y = this.yaw;
+    this.pivot.rotation.set(this.tilt, this.yaw, 0); // yaw first, then the tilt towards the viewer
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(this.scene, this.camera);
     this.renderer.readRenderTargetPixels(this.target, 0, 0, W, H, this.pixels);

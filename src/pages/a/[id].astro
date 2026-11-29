@@ -294,6 +294,8 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     background: transparent;
     --poster-color: transparent;
   }
+  /* the ASCII model takes every touch, so it leaves room around it to scroll the page */
+  .model .ascii-model { height: min(100vw, 60svh); }
 
   @media (min-width: 720px) {
     /* back to the text column so the page keeps scrolling around it */
