@@ -11,7 +11,8 @@ const block = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), content: z.string() }),
   z.object({ type: z.literal('audio'), src: z.string(), title: z.string().optional(), loop: z.boolean().default(false) }),
   z.object({ type: z.literal('video'), src: z.string(), poster: z.string().optional(), loop: z.boolean().default(true) }),
-  z.object({ type: z.literal('model3d'), src: z.string(), poster: z.string().optional(), caption: z.string().optional() }),
+  // ascii: draw the model as text (src/lib/ascii-model.ts) instead of model-viewer.
+  z.object({ type: z.literal('model3d'), src: z.string(), poster: z.string().optional(), caption: z.string().optional(), ascii: z.boolean().default(false) }),
 ]);
 
 const artifacts = defineCollection({
