@@ -56,9 +56,9 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     </div>
   )}
 
-  <main class="artifact">
+  <main class:list={['artifact', { lead: !data.pageCover }]}>
     <section class="cover">
-      <canvas id="ascii" role="img" aria-label={`ASCII cover of ${data.title}`}></canvas>
+      {data.pageCover && <canvas id="ascii" role="img" aria-label={`ASCII cover of ${data.title}`}></canvas>}
       <dl class="sheet">
         <dt class="sr-only">number</dt><dd class="num">{data.number}</dd>
         <dt class="sr-only">title</dt><dd class="title">{data.title}<span class="cursor" aria-hidden="true"></span></dd>
@@ -202,6 +202,10 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
 
   .cover canvas { display: block; width: 100%; aspect-ratio: 1; }
 
+  /* no cover on the page: the first block opens it, above the sheet */
+  .lead { display: flex; flex-direction: column; }
+  .lead > .cover + .block { order: -1; margin-top: 0; }
+
   .sheet {
     margin: 16px 0 0;
     padding-top: 8px;
@@ -295,9 +299,7 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     /* back to the text column so the page keeps scrolling around it */
     .model { width: 100%; margin-left: 0; }
     .model figcaption { padding: 0; }
-    .model .ascii-model { cursor: grab; }
-  .model .ascii-model:active { cursor: grabbing; }
-  .model model-viewer, .model .ascii-model { height: 90svh; }
+    .model model-viewer, .model .ascii-model { height: 90svh; }
   }
 
   .pager {
@@ -316,13 +318,15 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
 
   installEink();
 
-  const canvas = document.getElementById('ascii') as HTMLCanvasElement;
+  const canvas = document.getElementById('ascii') as HTMLCanvasElement | null;
   const data = JSON.parse(document.getElementById('data')!.textContent!);
-  const ascii = new AsciiCanvas(canvas);
-  const fit = () => ascii.resize(canvas.parentElement!.clientWidth);
-  fit();
-  ascii.reveal(data);
-  window.addEventListener('resize', fit);
+  const ascii = canvas ? new AsciiCanvas(canvas) : null;
+  if (canvas && ascii) {
+    const fit = () => ascii.resize(canvas.parentElement!.clientWidth);
+    fit();
+    ascii.reveal(data);
+    window.addEventListener('resize', fit);
+  }
 
   // 3D models drawn as text: three.js only loads on pages that have one.
   const models = document.querySelectorAll<HTMLCanvasElement>('canvas.ascii-model');
@@ -526,7 +530,7 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
         lastCover = now;
         // the band crosses the cover at the same pace whatever the track's length
         const progress = (l.audio.currentTime / BAND_SWEEP_S) % 1;
-        ascii.breathe({ level: l.level, progress, t });
+        ascii?.breathe({ level: l.level, progress, t });
       }
       requestAnimationFrame(frame);
     };

@@ -28,6 +28,10 @@ import { RAMPS } from './ramps';
 const DRACO = `${import.meta.env.BASE_URL}draco/`;
 const FONT_RATIO = 1.6; // as in ascii-canvas.ts
 const SPIN = 0.22; // radians per second on its own
+// Each character looks at SS×SS rendered pixels and leans to the darkest of
+// them, so thin dark lines (eyes, mouth) survive the shrink.
+const SS = 3;
+const DETAIL = 2.8; // how hard local contrast is pushed
 
 export type AsciiModelOptions = {
   src: string;
@@ -47,6 +51,11 @@ export class AsciiModel {
   private renderer = new WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: false });
   private target: WebGLRenderTarget | null = null;
   private pixels = new Uint8Array(0);
+  private cells = new Float32Array(0); // tone per character, -1 where empty
+  private reds = new Uint8Array(0);
+  private blur = new Float32Array(0);
+  private lo = 0.2; // tonal range of the object, eased frame to frame
+  private hi = 0.95;
   private scene = new Scene();
   private camera = new PerspectiveCamera(30, 1, 0.01, 100);
   private pivot = new Group();
@@ -63,6 +72,7 @@ export class AsciiModel {
   private visible = false;
   private raf = 0;
   private last = 0;
+  private drawn = 0;
   private loaded = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -74,8 +84,8 @@ export class AsciiModel {
     this.yaw = ((opts.yaw ?? -20) * Math.PI) / 180;
 
     this.renderer.setClearColor(0xffffff, 0);
-    this.scene.add(new AmbientLight(0xffffff, 0.9));
-    const key = new DirectionalLight(0xffffff, 1.8);
+    this.scene.add(new AmbientLight(0xffffff, 1.5));
+    const key = new DirectionalLight(0xffffff, 0.9);
     key.position.set(-2, 3, 4);
     this.scene.add(key);
     this.scene.add(this.pivot);
@@ -130,13 +140,15 @@ export class AsciiModel {
     this.canvas.height = Math.floor(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    this.cols = this.opts.columns ?? (w < 520 ? 110 : 150);
+    this.cols = this.opts.columns ?? 150; // as the index canvas
     this.rows = Math.round((this.cols * h) / w);
     this.target?.dispose();
-    this.target = new WebGLRenderTarget(this.cols, this.rows);
+    this.target = new WebGLRenderTarget(this.cols * SS, this.rows * SS);
     this.target.texture.colorSpace = SRGBColorSpace; // read back what the eye would see
-    this.pixels = new Uint8Array(this.cols * this.rows * 4);
-    this.renderer.setSize(this.cols, this.rows, false);
+    this.pixels = new Uint8Array(this.cols * this.rows * SS * SS * 4);
+    this.cells = new Float32Array(this.cols * this.rows);
+    this.reds = new Uint8Array(this.cols * this.rows);
+    this.renderer.setSize(this.cols * SS, this.rows * SS, false);
     this.camera.aspect = this.cols / this.rows;
     this.camera.updateProjectionMatrix();
     this.draw();
@@ -166,7 +178,7 @@ export class AsciiModel {
       const dy = window.scrollY - this.lastScroll;
       this.lastScroll = window.scrollY;
       if (!this.visible) return;
-      this.velocity += Math.max(-4, Math.min(4, dy * 0.012));
+      this.velocity = Math.max(-2, Math.min(2, this.velocity + dy * 0.004));
       this.kick();
     }, { passive: true });
 
@@ -191,20 +203,86 @@ export class AsciiModel {
       this.yaw += (this.reducedMotion ? 0 : SPIN * dt) + this.velocity * dt;
       this.velocity *= Math.exp(-dt * 2.5);
     }
-    this.draw();
+    // text redraws at most ~30 times a second: smooth enough, half the work
+    if (now - this.drawn >= 30) {
+      this.drawn = now;
+      this.draw();
+    }
     const moving = !this.reducedMotion || Math.abs(this.velocity) > 0.01 || this.dragging;
     if (this.visible && moving) this.raf = requestAnimationFrame(this.frame);
   };
 
   private draw() {
     if (!this.loaded || !this.target) return;
+    const { cols, rows, cells, reds } = this;
+    const W = cols * SS, H = rows * SS;
     this.pivot.rotation.y = this.yaw;
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(this.scene, this.camera);
-    this.renderer.readRenderTargetPixels(this.target, 0, 0, this.cols, this.rows, this.pixels);
+    this.renderer.readRenderTargetPixels(this.target, 0, 0, W, H, this.pixels);
     this.renderer.setRenderTarget(null);
 
-    const { ctx, cols, rows, pixels, ramp } = this;
+    // shrink to one tone per character
+    const px = this.pixels;
+    const hist = new Uint32Array(64);
+    let count = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let sum = 0, min = 1, n = 0, red = 0;
+        for (let sy = 0; sy < SS; sy++) {
+          const row = (H - 1 - (y * SS + sy)) * W; // the image comes out upside down
+          for (let sx = 0; sx < SS; sx++) {
+            const i = (row + x * SS + sx) * 4;
+            if (px[i + 3] < 128) continue;
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            const v = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+            sum += v; n++;
+            if (v < min) min = v;
+            if (r > 90 && r > g * 1.9 && r > b * 1.6) red++;
+          }
+        }
+        const k = y * cols + x;
+        if (n * 2 < SS * SS) { cells[k] = -1; continue; } // mostly nothing there
+        const v = (sum / n) * 0.45 + min * 0.55;
+        cells[k] = v;
+        reds[k] = red * 2 > n ? 1 : 0;
+        hist[Math.min(63, Math.floor(v * 64))]++;
+        count++;
+      }
+    }
+    if (!count) return this.ctx.clearRect(0, 0, this.cssW, this.cssH);
+
+    // stretch the object's own range over the whole ramp, so a white figure
+    // under soft light still gets dense characters in its features
+    const pick = (q: number) => {
+      let acc = 0;
+      for (let i = 0; i < 64; i++) if ((acc += hist[i]) >= q * count) return i / 64;
+      return 1;
+    };
+    this.lo += (pick(0.03) - this.lo) * 0.2;
+    this.hi += (pick(0.97) + 1 / 64 - this.hi) * 0.2;
+    const span = Math.max(0.1, this.hi - this.lo);
+
+    // local contrast: each tone is pushed away from its neighbourhood, so the
+    // eyes, mouth and whiskers stand out from the white face around them
+    const blur = this.blur.length === cells.length ? this.blur : (this.blur = new Float32Array(cells.length));
+    const R = 2;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const k = y * cols + x;
+        if (cells[k] < 0) continue;
+        let sum = 0, n = 0;
+        for (let yy = Math.max(0, y - R); yy <= Math.min(rows - 1, y + R); yy++) {
+          for (let xx = Math.max(0, x - R); xx <= Math.min(cols - 1, x + R); xx++) {
+            const v = cells[yy * cols + xx];
+            if (v >= 0) { sum += v; n++; }
+          }
+        }
+        blur[k] = sum / n;
+      }
+    }
+
+    const { ctx, ramp } = this;
     const last = ramp.findIndex((c) => c === ' ') - 1; // lightest character that still shows
     const cw = this.cssW / cols, ch = this.cssH / rows;
     ctx.clearRect(0, 0, this.cssW, this.cssH);
@@ -212,16 +290,14 @@ export class AsciiModel {
     ctx.textBaseline = 'alphabetic';
     const ink = this.opts.ink ?? '#111';
     for (let y = 0; y < rows; y++) {
-      const row = (rows - 1 - y) * cols; // the image comes out upside down
       for (let x = 0; x < cols; x++) {
-        const i = (row + x) * 4;
-        if (pixels[i + 3] < 128) continue; // nothing there
-        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-        const v = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-        const c = ramp[Math.min(last, Math.floor(v * last * 1.08))];
+        const k = y * cols + x;
+        if (cells[k] < 0) continue;
+        const v = cells[k] + (cells[k] - blur[k]) * DETAIL;
+        const t = Math.min(1, Math.max(0, (v - this.lo) / span)) ** 0.8; // lean to the light end: the figure stays pale, its lines read
         // red parts of the object (cushion, collar, ears) take the accent
-        ctx.fillStyle = r > 90 && r > g * 1.9 && r > b * 1.6 ? this.opts.accent : ink;
-        ctx.fillText(c, x * cw, (y + 1) * ch);
+        ctx.fillStyle = reds[k] ? this.opts.accent : ink;
+        ctx.fillText(ramp[Math.min(last, Math.floor(t * (last + 1)))], x * cw, (y + 1) * ch);
       }
     }
   }

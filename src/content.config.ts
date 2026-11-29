@@ -32,6 +32,8 @@ const artifacts = defineCollection({
       brightness: z.enum(['max', 'luma']).default('max'), // max drops colour, luma keeps it
       draft: z.boolean().default(false),
       chao: z.boolean().default(false),         // drifting chao column on the right edge
+      // false: the page opens on its first block instead of the ASCII cover (the index keeps the cover)
+      pageCover: z.boolean().default(true),
       // Opens through the e-ink transition (src/lib/eink.ts), showing an image:
       // true = the Maria Bonita photo, or name it: 'maria-bonita' | 'grin'.
       special: z
