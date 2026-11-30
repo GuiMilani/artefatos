@@ -39,6 +39,8 @@ const ascii = {
   accent: data.accent,
   charset: data.charset,
 };
+// one blinking cursor per page: a typewriter block takes the title's
+const hasTypewriter = data.blocks.some((b) => b.type === 'typewriter');
 const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
 ---
 <Base title={`${data.number} ${data.title} · artefatos`} accent={data.accent} chao={data.chao}>
@@ -61,7 +63,7 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
       {data.pageCover && <canvas id="ascii" role="img" aria-label={`ASCII cover of ${data.title}`}></canvas>}
       <dl class="sheet">
         <dt class="sr-only">number</dt><dd class="num">{data.number}</dd>
-        <dt class="sr-only">title</dt><dd class="title">{data.title}<span class="cursor" aria-hidden="true"></span></dd>
+        <dt class="sr-only">title</dt><dd class="title">{data.title}{!hasTypewriter && <span class="cursor" aria-hidden="true"></span>}</dd>
         <dt class="sr-only">place and period</dt><dd>{[data.place, data.period].filter(Boolean).join(' · ')}</dd>
         <dt class="sr-only">media</dt><dd data-en={data.media.map(en).join(' / ')}>{data.media.join(' / ')}</dd>
       </dl>
