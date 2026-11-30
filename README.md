@@ -1,6 +1,6 @@
 # guilty corisco · artefatos
 
-Art portfolio of Guilherme Milani (guilty corisco), live at https://guimilani.github.io/artefatos/.
+Art portfolio of Guilherme Milani, live at https://guimilani.github.io/artefatos/.
 
 Each **artifact** (*artefato*) is a self-contained production cycle: analogue photos, scans,
 tags, stickers, textures, sound, video and 3D scans. The site is meant to be a piece in itself,
