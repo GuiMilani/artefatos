@@ -111,7 +111,8 @@ export class AsciiModel {
       const m = o as Mesh;
       if (!m.isMesh) return;
       const old = m.material as Material & { map?: MeshLambertMaterial['map'] };
-      m.material = new MeshLambertMaterial({ map: old.map ?? null });
+      // models painted with vertex colours (no texture) keep them
+      m.material = new MeshLambertMaterial({ map: old.map ?? null, vertexColors: !!m.geometry.attributes.color });
       old.dispose();
     });
     // centre it and fit it to the frame
@@ -121,7 +122,22 @@ export class AsciiModel {
     this.pivot.add(model);
     // tall enough for its height, wide enough for any side it turns to
     const across = Math.hypot(size.x, size.z);
-    const half = Math.max(size.y, (across * 0.8) / this.camera.aspect) / 2;
+    // a wide group (more than one object) needs its real reach from the axis
+    let reach = 0;
+    model.updateMatrixWorld(true);
+    const v = new Vector3();
+    model.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 7) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        reach = Math.max(reach, Math.hypot(v.x, v.z));
+      }
+    });
+    // (a single figure like the maneki keeps the snug 0.8 fit)
+    const width = reach * 2 > across * 0.85 ? reach * 2 : across * 0.8;
+    const half = Math.max(size.y, width / this.camera.aspect) / 2;
     const pitch = ((this.opts.pitch ?? 10) * Math.PI) / 180;
     const dist = (half / Math.tan((this.camera.fov * Math.PI) / 360)) * 1.08;
     this.camera.position.set(0, Math.sin(pitch) * dist, Math.cos(pitch) * dist);
