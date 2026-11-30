@@ -109,7 +109,7 @@ export function danseMacabre(canvas: HTMLCanvasElement) {
       const lift = Math.max(0, kick * side);
       const foot: Pt = [x + side * s * (0.09 + lift * 0.1), y - lift * s * 0.16];
       const h2: Pt = [hip[0] + side * s * 0.05, hip[1]];
-      out.push([h2, joint(h2, foot, side * (0.12 + lift * 0.35)), foot]);
+      out.push([h2, joint(h2, foot, -side * (0.1 + lift * 0.3)), foot]);
     }
     return out;
   };
