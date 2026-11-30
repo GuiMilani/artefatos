@@ -9,6 +9,8 @@ const block = z.discriminatedUnion('type', [
   // left out, wide scans turn and tall ones don't.
   z.object({ type: z.literal('scan'), src: z.string(), caption: z.string().optional(), turn: z.boolean().optional() }),
   z.object({ type: z.literal('text'), content: z.string() }),
+  // typed out letter by letter, erased and typed again, forever
+  z.object({ type: z.literal('typewriter'), content: z.string() }),
   z.object({ type: z.literal('audio'), src: z.string(), title: z.string().optional(), loop: z.boolean().default(false) }),
   z.object({ type: z.literal('video'), src: z.string(), poster: z.string().optional(), loop: z.boolean().default(true) }),
   // ascii: draw the model as text (src/lib/ascii-model.ts) instead of model-viewer.
