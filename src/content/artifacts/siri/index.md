@@ -9,6 +9,7 @@ accent: "#ff2a2a"
 cover: ./cover.png
 seed: 6
 pageCover: false
+backdrop: danse-macabre
 blocks:
   - type: typewriter
     content: "hey siri how im going to die\n\nplease reply"
