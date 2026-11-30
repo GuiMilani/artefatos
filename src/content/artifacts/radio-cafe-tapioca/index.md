@@ -15,4 +15,5 @@ blocks:
   - { type: audio, src: ./audio/radio-cafe-tapioca.mp3, title: "radio café e tapioca" }
   - { type: text, content: "eu te amo radio café e tapioca" }
   - { type: text, content: "@cafe.e.tapioca.2006", href: "https://www.tiktok.com/@cafe.e.tapioca.2006" }
+  - { type: photo, src: ./photos/o-sangue-necessita.png }
 ---
