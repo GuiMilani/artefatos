@@ -39,6 +39,8 @@ const ascii = {
   accent: data.accent,
   charset: data.charset,
 };
+// one blinking cursor per page: a typewriter block takes the title's
+const hasTypewriter = data.blocks.some((b) => b.type === 'typewriter');
 const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
 ---
 <Base title={`${data.number} ${data.title} · artefatos`} accent={data.accent} chao={data.chao}>
@@ -61,7 +63,7 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
       {data.pageCover && <canvas id="ascii" role="img" aria-label={`ASCII cover of ${data.title}`}></canvas>}
       <dl class="sheet">
         <dt class="sr-only">number</dt><dd class="num">{data.number}</dd>
-        <dt class="sr-only">title</dt><dd class="title">{data.title}<span class="cursor" aria-hidden="true"></span></dd>
+        <dt class="sr-only">title</dt><dd class="title">{data.title}{!hasTypewriter && <span class="cursor" aria-hidden="true"></span>}</dd>
         <dt class="sr-only">place and period</dt><dd>{[data.place, data.period].filter(Boolean).join(' · ')}</dd>
         <dt class="sr-only">media</dt><dd data-en={data.media.map(en).join(' / ')}>{data.media.join(' / ')}</dd>
       </dl>
@@ -97,6 +99,14 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
         return b.href
           ? <p class="block text"><a href={b.href} target="_blank" rel="noopener">{b.content}</a></p>
           : <p class="block text">{b.content}</p>;
+      }
+      if (b.type === 'typewriter') {
+        return (
+          <p class="block typewriter" data-typewriter={b.content}>
+            <span class="sr-only">{b.content}</span>
+            <span aria-hidden="true"><span class="typed"></span><span class="cursor"></span></span>
+          </p>
+        );
       }
       if (b.type === 'audio') {
         return (
@@ -240,6 +250,17 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
 
   .text { max-width: 42ch; text-transform: lowercase; white-space: pre-line; }
 
+  .typewriter {
+    min-height: 56svh;
+    display: flex;
+    align-items: center;
+    max-width: 42ch;
+    white-space: pre-wrap;
+    text-transform: lowercase;
+  }
+  /* solid while it writes or erases, blinking while it waits */
+  .typewriter.busy .cursor { animation: none; }
+
   .audio { border-top: 1px solid var(--ink); padding-top: 8px; }
   .audio button {
     all: unset;
@@ -342,6 +363,38 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     fit();
     ascii.reveal(data);
     window.addEventListener('resize', fit);
+  }
+
+  // Typewriter blocks: write, wait, erase, wait, write again.
+  for (const el of document.querySelectorAll<HTMLElement>('[data-typewriter]')) {
+    const text = el.dataset.typewriter!;
+    const out = el.querySelector<HTMLElement>('.typed')!;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      out.textContent = text;
+      continue;
+    }
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // a human hand: uneven keys, a longer stop after a line break
+    const key = (c: string) => (c === '\n' ? 520 : c === ' ' ? 110 : 58) + Math.random() * 70;
+    (async () => {
+      await wait(700);
+      for (;;) {
+        el.classList.add('busy');
+        for (let i = 1; i <= text.length; i++) {
+          out.textContent = text.slice(0, i);
+          await wait(key(text[i - 1]));
+        }
+        el.classList.remove('busy');
+        await wait(3200);
+        el.classList.add('busy');
+        for (let i = text.length - 1; i >= 0; i--) {
+          out.textContent = text.slice(0, i);
+          await wait(26);
+        }
+        el.classList.remove('busy');
+        await wait(1400);
+      }
+    })();
   }
 
   // 3D models drawn as text: three.js only loads on pages that have one.
