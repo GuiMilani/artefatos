@@ -8,7 +8,8 @@ const block = z.discriminatedUnion('type', [
   // turn: show the scan rotated 90° on phones so a wide scan fills the screen;
   // left out, wide scans turn and tall ones don't.
   z.object({ type: z.literal('scan'), src: z.string(), caption: z.string().optional(), turn: z.boolean().optional() }),
-  z.object({ type: z.literal('text'), content: z.string() }),
+  // href: the text links out (opens in a new tab)
+  z.object({ type: z.literal('text'), content: z.string(), href: z.string().url().optional() }),
   // typed out letter by letter, erased and typed again, forever
   z.object({ type: z.literal('typewriter'), content: z.string() }),
   z.object({ type: z.literal('audio'), src: z.string(), title: z.string().optional(), loop: z.boolean().default(false) }),
