@@ -43,6 +43,8 @@ const artifacts = defineCollection({
         .union([z.boolean(), z.enum(['maria-bonita', 'grin'])])
         .default(false)
         .transform((v) => (v === true ? 'maria-bonita' : v || undefined)),
+      // a text animation drawn behind the whole page
+      backdrop: z.enum(['danse-macabre']).optional(),
       blocks: z.array(block).default([]),
     }),
 });

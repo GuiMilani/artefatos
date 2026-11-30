@@ -58,6 +58,8 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     </div>
   )}
 
+  {data.backdrop && <canvas class="backdrop" data-backdrop={data.backdrop} aria-hidden="true"></canvas>}
+
   <main class:list={['artifact', { lead: !data.pageCover }]}>
     <section class="cover">
       {data.pageCover && <canvas id="ascii" role="img" aria-label={`ASCII cover of ${data.title}`}></canvas>}
@@ -250,6 +252,15 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
 
   .text { max-width: 42ch; text-transform: lowercase; white-space: pre-line; }
 
+  .backdrop {
+    position: fixed;
+    inset: var(--header) 0 0 0;
+    width: 100%;
+    height: calc(100% - var(--header));
+    z-index: -1;
+    pointer-events: none;
+  }
+
   .typewriter {
     min-height: 56svh;
     display: flex;
@@ -363,6 +374,11 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     fit();
     ascii.reveal(data);
     window.addEventListener('resize', fit);
+  }
+
+  const backdrop = document.querySelector<HTMLCanvasElement>('canvas.backdrop');
+  if (backdrop?.dataset.backdrop === 'danse-macabre') {
+    import('../../lib/danse-macabre').then(({ danseMacabre }) => danseMacabre(backdrop));
   }
 
   // Typewriter blocks: write, wait, erase, wait, write again.
