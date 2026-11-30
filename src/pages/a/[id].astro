@@ -94,7 +94,9 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
         );
       }
       if (b.type === 'text') {
-        return <p class="block text">{b.content}</p>;
+        return b.href
+          ? <p class="block text"><a href={b.href} target="_blank" rel="noopener">{b.content}</a></p>
+          : <p class="block text">{b.content}</p>;
       }
       if (b.type === 'audio') {
         return (

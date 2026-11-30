@@ -8,7 +8,8 @@ const block = z.discriminatedUnion('type', [
   // turn: show the scan rotated 90° on phones so a wide scan fills the screen;
   // left out, wide scans turn and tall ones don't.
   z.object({ type: z.literal('scan'), src: z.string(), caption: z.string().optional(), turn: z.boolean().optional() }),
-  z.object({ type: z.literal('text'), content: z.string() }),
+  // href: the text links out (opens in a new tab)
+  z.object({ type: z.literal('text'), content: z.string(), href: z.string().url().optional() }),
   z.object({ type: z.literal('audio'), src: z.string(), title: z.string().optional(), loop: z.boolean().default(false) }),
   z.object({ type: z.literal('video'), src: z.string(), poster: z.string().optional(), loop: z.boolean().default(true) }),
   // ascii: draw the model as text (src/lib/ascii-model.ts) instead of model-viewer.
