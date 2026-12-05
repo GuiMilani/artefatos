@@ -96,3 +96,13 @@ html.flash-arrival body::before {
 @media (prefers-reduced-motion: reduce) {
   html.flash-arrival body::before { display: none; }
 }
+
+/* The rare lightning frame of the page flash (src/lib/flash.ts). */
+.corisco {
+  position: fixed;
+  inset: 0;
+  z-index: 1002;
+  pointer-events: none;
+  background: var(--ink) var(--figures) center 55% / auto min(64svh, 120vw) no-repeat;
+  image-rendering: pixelated;
+}

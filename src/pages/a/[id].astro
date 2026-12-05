@@ -178,6 +178,9 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     })}
   </main>
 
+  <!-- signed at the foot, like a print -->
+  <div class="signature" aria-hidden="true"><span style={`--tag:url(${base}id/tag.png)`}></span></div>
+
   <nav class="pager">
     <a href={`${base}a/${previous.id}/`} data-special={previous.data.special}>← {previous.data.number}</a>
     <a href={base} data-en={en('índice')}>índice</a>
@@ -350,10 +353,28 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     .model model-viewer, .model .ascii-model { height: 90svh; }
   }
 
+  .signature {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 14vh var(--gutter) 0;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .signature span {
+    display: block;
+    width: 44px;
+    aspect-ratio: 240 / 180;
+    background: var(--ink);
+    opacity: 0.82;
+    transform: rotate(-4deg);
+    -webkit-mask: var(--tag) center / contain no-repeat;
+    mask: var(--tag) center / contain no-repeat;
+  }
+
   .pager {
     display: flex;
     justify-content: space-between;
-    padding: 18vh var(--gutter) calc(24px + env(safe-area-inset-bottom));
+    padding: 4vh var(--gutter) calc(24px + env(safe-area-inset-bottom));
     max-width: 720px;
     margin: 0 auto;
   }

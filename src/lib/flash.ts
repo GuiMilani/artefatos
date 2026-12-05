@@ -8,6 +8,14 @@
 
 const HOLD = 90; // ms the leaving page sits in negative before navigating
 
+// Now and then the flash is a corisco (a lightning flash): negative, a
+// blink of the page, then one frame that lights up Corisco and Dadá.
+const RARITY = 7; // about one navigation in seven
+const FIGURES = `${import.meta.env.BASE_URL}id/corisco-dada.png`;
+let figures: HTMLImageElement | null = null;
+const strikes = () =>
+  !!(window as unknown as { __corisco?: boolean }).__corisco || Math.random() * RARITY < 1;
+
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let leaving = false;
 
@@ -23,7 +31,20 @@ export function flashTo(url: string) {
   layer.setAttribute('aria-hidden', 'true');
   document.body.appendChild(layer);
   try { sessionStorage.setItem('flash-arrival', '1'); } catch { /* no arrival flash */ }
-  setTimeout(() => { window.location.href = url; }, HOLD);
+  if (!figures?.complete || !strikes()) {
+    setTimeout(() => { window.location.href = url; }, HOLD);
+    return;
+  }
+  // flash 50ms, page 60ms, figures 90ms
+  setTimeout(() => layer.remove(), 50);
+  setTimeout(() => {
+    const frame = document.createElement('div');
+    frame.className = 'corisco';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.setProperty('--figures', `url("${FIGURES}")`);
+    document.body.appendChild(frame);
+  }, 110);
+  setTimeout(() => { window.location.href = url; }, 200);
 }
 
 function internal(a: HTMLAnchorElement) {
@@ -37,6 +58,8 @@ function internal(a: HTMLAnchorElement) {
 }
 
 export function installFlash() {
+  figures = new Image();
+  figures.src = FIGURES;
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');

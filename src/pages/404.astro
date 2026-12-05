@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import SpinningSquare from '../components/SpinningSquare.astro';
+import { coverToAscii } from '../lib/ascii';
+import death from '../assets/death.png';
+
+const base = import.meta.env.BASE_URL;
+const ascii = { lines: await coverToAscii(death), seed: 404, accent: '#ff2a2a' };
+---
+<Base title="artefatos">
+  <header class="header">
+    <span class="brand"><SpinningSquare href={base} /><a href={base}>guilty corisco // artefatos</a></span>
+    <span>404</span>
+  </header>
+
+  <main class="lost">
+    <canvas id="ascii" role="img" aria-label="ASCII drawing"></canvas>
+    <p><a href={base} data-en="nothing here">nada aqui</a><span class="cursor" aria-hidden="true"></span></p>
+  </main>
+
+  <script type="application/json" id="data" set:html={JSON.stringify(ascii)} />
+</Base>
+
+<style>
+  .lost {
+    min-height: 100svh;
+    padding: calc(var(--header) + 4vh) var(--gutter) 6vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2vh;
+  }
+  canvas { display: block; width: min(100%, 62svh); aspect-ratio: 1; }
+  p { margin: 0; text-transform: lowercase; }
+</style>
+
+<script>
+  import { AsciiCanvas } from '../lib/ascii-canvas';
+
+  const canvas = document.getElementById('ascii') as HTMLCanvasElement;
+  const ascii = new AsciiCanvas(canvas);
+  const fit = () => ascii.resize(canvas.clientWidth);
+  fit();
+  ascii.reveal(JSON.parse(document.getElementById('data')!.textContent!));
+  window.addEventListener('resize', fit);
+</script>
