@@ -11,6 +11,8 @@ interface Props {
 }
 const { title, description = 'guilty corisco · artefatos', accent, chao = false } = Astro.props;
 const ogImage = new URL(`${import.meta.env.BASE_URL}og.jpg`, Astro.site).href;
+// GoatCounter site code (https://<code>.goatcounter.com). Empty: nothing is counted.
+const GOATCOUNTER = '';
 ---
 <!doctype html>
 <html lang="pt-BR">
@@ -24,6 +26,14 @@ const ogImage = new URL(`${import.meta.env.BASE_URL}og.jpg`, Astro.site).href;
     <meta property="og:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
     <title>{title}</title>
+    {GOATCOUNTER && import.meta.env.PROD && (
+      <script
+        is:inline
+        async
+        data-goatcounter={`https://${GOATCOUNTER}.goatcounter.com/count`}
+        src="https://gc.zgo.at/count.js"
+      ></script>
+    )}
     <script is:inline>
       // Arriving through the e-ink transition (src/lib/eink.ts): the page opens
       // under the last e-ink image (global.css), which then dissolves pixel by

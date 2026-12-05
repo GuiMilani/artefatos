@@ -363,8 +363,21 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
   import { AsciiCanvas } from '../../lib/ascii-canvas';
   import { FakeLevel } from '../../lib/fake-level';
   import { installEink } from '../../lib/eink';
+  import { track } from '../../lib/analytics';
 
   installEink();
+
+  const slug = location.pathname.split('/').filter(Boolean).pop();
+  // stayed with it: a minute on the page, and reached the end of it
+  setTimeout(() => !document.hidden && track(`stay-1min-${slug}`), 60_000);
+  const pager = document.querySelector('.pager');
+  if (pager) {
+    new IntersectionObserver(([e], o) => {
+      if (!e.isIntersecting || window.scrollY < 200) return; // short pages show it without a scroll
+      track(`end-${slug}`);
+      o.disconnect();
+    }).observe(pager);
+  }
 
   const canvas = document.getElementById('ascii') as HTMLCanvasElement | null;
   const data = JSON.parse(document.getElementById('data')!.textContent!);
@@ -417,7 +430,10 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
   const models = document.querySelectorAll<HTMLCanvasElement>('canvas.ascii-model');
   if (models.length) {
     import('../../lib/ascii-model').then(({ AsciiModel }) => {
-      for (const c of models) new AsciiModel(c, { src: c.dataset.src!, accent: data.accent, charset: data.charset });
+      for (const c of models) {
+        new AsciiModel(c, { src: c.dataset.src!, accent: data.accent, charset: data.charset });
+        c.addEventListener('pointerdown', () => track(`spin-${slug}`));
+      }
     });
   }
 
@@ -457,6 +473,11 @@ const has3d = data.blocks.some((b) => b.type === 'model3d' && !b.ascii);
     audio.addEventListener('play', () => {
       state.textContent = '■';
       active = players[i];
+      track(`play-${slug}-${i + 1}`);
+    });
+    // heard (almost) all of it
+    audio.addEventListener('timeupdate', () => {
+      if (audio.duration && audio.currentTime / audio.duration > 0.9) track(`heard-${slug}-${i + 1}`);
     });
     audio.addEventListener('pause', () => (state.textContent = '▶'));
     el.querySelector('button')!.addEventListener('click', () => {
